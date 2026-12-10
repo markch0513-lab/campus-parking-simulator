@@ -1,0 +1,22 @@
+# Python 虛擬環境與快取
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 本機資料庫與暫存檔（若不想把假資料/DB 推上去）
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# 環境變數與密鑰（未來若有接 API Key 務必保留）
+.env
+.env.*
+
+# 系統與編輯器暫存檔
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

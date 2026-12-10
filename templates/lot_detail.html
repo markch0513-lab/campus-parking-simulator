@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}{{ zone.name }} 車位平面圖 — 校園機車停車場智慧查詢系統{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h1 class="h3 fw-bold mb-0">{{ zone.name }} 機車停車場</h1>
+            <span class="congestion-badge badge" id="lot-congestion-badge">載入中</span>
+        </div>
+        <p class="text-muted mb-0">
+            {{ zone.campus_area }} · 共 {{ zone.total_spots }} 格（每排 15 格、2 排為 1 組，共 {{ zone.total_groups }} 組，採 2 欄 × {{ zone.total_groups // 2 }} 列長方形配置）
+        </p>
+    </div>
+    <div class="btn-group" role="group" aria-label="切換停車場">
+        <a href="{{ url_for('view_lot_detail', zone_id='yanyang') }}"
+           class="btn btn-sm {{ 'btn-primary' if zone.code == 'yanyang' else 'btn-outline-primary' }}">
+            研揚大樓 (900格)
+        </a>
+        <a href="{{ url_for('view_lot_detail', zone_id='dorm_1') }}"
+           class="btn btn-sm {{ 'btn-primary' if zone.code == 'dorm_1' else 'btn-outline-primary' }}">
+            第一宿舍 (300格)
+        </a>
+    </div>
+</div>
+
+<!-- 統計與工具列 -->
+<div class="card p-3 mb-3">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-5">
+            <div class="d-flex flex-wrap align-items-center gap-4">
+                <div>
+                    <span class="text-muted small d-block">剩餘空位</span>
+                    <strong class="h4 text-success mb-0" id="lot-available-count">--</strong>
+                </div>
+                <div>
+                    <span class="text-muted small d-block">已停車位</span>
+                    <strong class="h4 text-danger mb-0" id="lot-occupied-count">--</strong>
+                </div>
+                <div>
+                    <span class="text-muted small d-block">使用率</span>
+                    <strong class="h4 text-primary mb-0" id="lot-occupancy-rate">--%</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="d-flex flex-wrap justify-content-lg-end align-items-center gap-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="狀態顯示篩選">
+                    <button type="button" class="btn btn-dark filter-btn active" data-filter="all">全部</button>
+                    <button type="button" class="btn btn-outline-success filter-btn" data-filter="available">只看空位</button>
+                    <button type="button" class="btn btn-outline-danger filter-btn" data-filter="occupied">只看已停</button>
+                </div>
+
+                <div class="input-group input-group-sm" style="width: 175px;">
+                    <input type="text" id="spot-search-input" class="form-control" placeholder="搜尋車格如 {{ 'A-015' if zone.code == 'yanyang' else 'B-015' }}">
+                    <button type="button" id="btn-spot-search" class="btn btn-outline-secondary">定位</button>
+                </div>
+
+                <button type="button" id="btn-find-nearest" class="btn btn-sm btn-success fw-semibold">
+                    幫我找空位
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 圖例與點選車位資訊面板 -->
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="card p-3 h-100 d-flex flex-row flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex flex-wrap align-items-center gap-3 small">
+                <span><span class="legend-dot available me-1"></span> 空位</span>
+                <span><span class="legend-dot occupied me-1"></span> 已停</span>
+                <span><span class="legend-dot recommended me-1"></span> 搜尋／推薦定位</span>
+            </div>
+            <div class="form-check form-switch mb-0 small">
+                <input class="form-check-input" type="checkbox" role="switch" id="quick-toggle-switch">
+                <label class="form-check-label" for="quick-toggle-switch">點擊車格直接切換空位／已停</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card p-3 h-100" id="spot-inspector">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <div class="fw-bold" id="inspector-title">請點選任一車位檢視詳情</div>
+                    <div class="small text-muted" id="inspector-meta">每組包含 2 排 × 15 格，虛線為雙排分隔線，組間為通行走道。</div>
+                </div>
+                <button type="button" id="btn-inspector-toggle" class="btn btn-sm btn-outline-primary d-none">
+                    切換狀態
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 長方形車位平面圖（2 欄 × N 列，每組 15 格 × 2 排） -->
+<div class="lot-map-scroll">
+    <div id="parking-groups-container"
+         class="groups-grid-2col"
+         data-zone-code="{{ zone.code }}"
+         data-total-spots="{{ zone.total_spots }}">
+        <div class="text-center text-muted py-5" style="grid-column: 1 / -1;">
+            正在繪製 {{ zone.total_spots }} 格機車車位平面圖...
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/lot_map.js') }}"></script>
+{% endblock %}

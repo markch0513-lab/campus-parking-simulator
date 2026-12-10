@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}模擬器控制台 — 校園機車停車場智慧查詢系統{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">停車場狀態模擬器控制台</h1>
+        <p class="text-muted mb-0">模擬校園早八／中午尖峰、傍晚離場潮與極端塞車情境，供展示與測試使用。</p>
+    </div>
+    <div id="sim-action-toast" class="badge text-bg-light border text-secondary px-3 py-2">待命中</div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- 左欄：模擬器狀態與時間倍率控制 -->
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">運行狀態與時間控制</h2>
+
+            <div class="row g-3 mb-4">
+                <div class="col-6">
+                    <div class="p-3 bg-light rounded-3">
+                        <div class="small text-muted">模擬虛擬時間</div>
+                        <div class="h5 fw-bold mb-0" id="sim-time-display">{{ sim.simulated_time[11:19] }}</div>
+                        <div class="small text-primary" id="sim-period-display">{{ sim.period_label }}</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="p-3 bg-light rounded-3">
+                        <div class="small text-muted">目標佔用率 / 累計事件</div>
+                        <div class="h5 fw-bold mb-0">
+                            <span id="sim-target-rate">{{ (sim.target_occupancy * 100) | round(0) | int }}%</span>
+                            <span class="text-muted fs-6">/ <span id="sim-events-count">{{ sim.total_events_generated }}</span> 筆</span>
+                        </div>
+                        <div class="small text-muted" id="sim-mode-display">模式：{{ '尖峰塞爆' if sim.mode == 'peak_jam' else '正常潮汐' }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">模擬器開關與背景更新</label>
+                <div class="d-flex gap-2">
+                    <button type="button" id="sim-btn-toggle" class="btn btn-primary">
+                        {{ '暫停模擬器' if sim.running else '繼續運行' }}
+                    </button>
+                    <button type="button" id="sim-btn-normal" class="btn btn-outline-secondary">
+                        恢復正常潮汐模式
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">時間加速倍率（目前：<span id="sim-speed-label">{{ sim.speed_multiplier }}x</span>）</label>
+                <div class="btn-group w-100" role="group">
+                    <button type="button" class="btn btn-outline-dark sim-speed-btn" data-speed="1">1x</button>
+                    <button type="button" class="btn btn-outline-dark sim-speed-btn" data-speed="10">10x</button>
+                    <button type="button" class="btn btn-outline-dark sim-speed-btn" data-speed="60">60x</button>
+                    <button type="button" class="btn btn-outline-dark sim-speed-btn" data-speed="300">300x</button>
+                    <button type="button" class="btn btn-outline-dark sim-speed-btn" data-speed="600">600x</button>
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label fw-semibold small">跳轉校園作息時段</label>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary time-preset-btn" data-time="07:45">07:45 早八尖峰</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary time-preset-btn" data-time="12:15">12:15 中午尖峰</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary time-preset-btn" data-time="17:30">17:30 傍晚離場</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary time-preset-btn" data-time="02:00">02:00 深夜離峰</button>
+                </div>
+                <div class="input-group input-group-sm" style="max-width: 240px;">
+                    <input type="time" id="custom-sim-time" class="form-control" value="08:00">
+                    <button type="button" id="btn-set-custom-time" class="btn btn-outline-dark">套用時間</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右欄：壓力測試與手動步進 -->
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">壓力情境與手動步進</h2>
+
+            <div class="d-grid gap-2 mb-4">
+                <button type="button" id="sim-btn-peak-jam" class="btn btn-warning fw-bold">
+                    一鍵觸發「尖峰塞爆」模式（兩區快速填滿至 95%）
+                </button>
+                <button type="button" id="sim-btn-reset" class="btn btn-outline-danger">
+                    一鍵清空重置（釋放所有車位並重設為凌晨離峰）
+                </button>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold small">手動推進模擬步數（單步依目前倍速演進）</label>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-success manual-tick-btn" data-steps="1">手動 +1 步</button>
+                    <button type="button" class="btn btn-outline-success manual-tick-btn" data-steps="10">手動 +10 步</button>
+                    <button type="button" class="btn btn-outline-success manual-tick-btn" data-steps="30">手動 +30 步</button>
+                </div>
+            </div>
+
+            <h3 class="h6 fw-bold mb-2">目前兩區車位即時概況</h3>
+            <div class="row g-2" id="sim-zones-mini">
+                {% for zone in zones %}
+                <div class="col-6">
+                    <div class="p-3 border rounded-3 bg-light" data-sim-zone="{{ zone.code }}">
+                        <div class="fw-bold">{{ zone.name }}</div>
+                        <div class="small text-muted">
+                            空位 <strong class="text-success" data-role="avail">{{ zone.available_spots }}</strong> / {{ zone.total_spots }}
+                        </div>
+                        <div class="small text-muted">
+                            使用率 <strong data-role="rate">{{ (zone.occupancy_rate * 100) | round(1) }}%</strong>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 即時事件紀錄 -->
+<div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">模擬攝影機近期產生事件</h2>
+        <span class="small text-muted">自動同步最新 12 筆</span>
+    </div>
+    <div id="sim-events-list" class="event-feed-list"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/simulator_ui.js') }}"></script>
+{% endblock %}

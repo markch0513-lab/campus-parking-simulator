@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}總覽儀表板 — 校園機車停車場智慧查詢系統{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">校園機車停車場即時總覽</h1>
+        <p class="text-muted mb-0">
+            即時監控研揚大樓（900 格）與第一宿舍（300 格）剩餘機車位，數據由背景模擬器即時產生。
+        </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span id="sse-indicator" class="badge text-bg-light border text-secondary">連線中...</span>
+        <a href="{{ url_for('view_simulator') }}" class="btn btn-outline-primary btn-sm">前往完整模擬控制台</a>
+    </div>
+</div>
+
+<!-- 全校 KPI 卡片 -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small mb-1">全校機車總格數</div>
+            <div class="kpi-value text-dark" id="kpi-total-spots">{{ meta.total_spots }}</div>
+            <div class="small text-muted mt-1">研揚大樓 + 第一宿舍</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small mb-1">目前可用空位</div>
+            <div class="kpi-value text-success" id="kpi-total-available">{{ meta.total_available }}</div>
+            <div class="small text-muted mt-1">綠色可停放格位</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small mb-1">目前已停車輛</div>
+            <div class="kpi-value text-danger" id="kpi-total-occupied">{{ meta.total_occupied }}</div>
+            <div class="small text-muted mt-1">含模擬停留倒數</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small mb-1">整體使用率</div>
+            <div class="kpi-value text-primary" id="kpi-overall-rate">{{ (meta.overall_occupancy_rate * 100) | round(1) }}%</div>
+            <div class="small text-muted mt-1" id="kpi-period-label">{{ sim.period_label }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- 快捷模擬器控制條 -->
+<div class="card p-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="fw-semibold small text-secondary me-1">模擬器快捷操作：</span>
+            <button type="button" id="btn-toggle-sim" class="btn btn-sm btn-outline-dark">
+                {{ '暫停模擬' if sim.running else '繼續模擬' }}
+            </button>
+            <div class="btn-group btn-group-sm" role="group" aria-label="時間倍速">
+                <button type="button" class="btn btn-outline-secondary speed-btn" data-speed="1">1x</button>
+                <button type="button" class="btn btn-outline-secondary speed-btn" data-speed="10">10x</button>
+                <button type="button" class="btn btn-outline-secondary speed-btn" data-speed="60">60x</button>
+                <button type="button" class="btn btn-outline-secondary speed-btn" data-speed="300">300x</button>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" id="btn-peak-jam" class="btn btn-sm btn-warning fw-semibold">尖峰塞爆測試</button>
+            <button type="button" id="btn-clear-reset" class="btn btn-sm btn-outline-danger">清空重置</button>
+        </div>
+    </div>
+</div>
+
+<!-- 各停車場卡片 + 即時動態 -->
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="row g-3" id="zones-container">
+            {% for zone in zones %}
+            <div class="col-md-6">
+                <div class="card h-100 p-4" data-zone-card="{{ zone.code }}">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h2 class="h4 fw-bold mb-1">{{ zone.name }}</h2>
+                            <div class="small text-muted">{{ zone.campus_area }} · 每排 15 格 × 2 排組（2 欄）</div>
+                        </div>
+                        <span class="congestion-badge badge" data-role="congestion">載入中</span>
+                    </div>
+
+                    <div class="my-3 d-flex align-items-baseline gap-2">
+                        <span class="display-5 fw-bold text-success" data-role="available">{{ zone.available_spots }}</span>
+                        <span class="text-muted">空位 / 共 <strong data-role="total">{{ zone.total_spots }}</strong> 格</span>
+                    </div>
+
+                    <div class="progress mb-2" style="height: 12px;">
+                        <div class="progress-bar" data-role="progress" role="progressbar" style="width: {{ (zone.occupancy_rate * 100) | round(1) }}%;"></div>
+                    </div>
+
+                    <div class="d-flex justify-content-between small text-muted mb-3">
+                        <span>已停：<strong data-role="occupied">{{ zone.occupied_spots }}</strong> 格</span>
+                        <span>使用率：<strong data-role="rate">{{ (zone.occupancy_rate * 100) | round(1) }}%</strong></span>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-auto">
+                        <a href="{{ url_for('view_lot_detail', zone_id=zone.code) }}" class="btn btn-primary flex-grow-1">
+                            查看平面車位圖
+                        </a>
+                        <button type="button" class="btn btn-outline-success btn-recommend" data-zone="{{ zone.code }}">
+                            找空位
+                        </button>
+                    </div>
+                    <div class="small mt-2 text-primary fw-semibold d-none" data-role="recommend-result"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card h-100 p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">即時攝影機感測動態</h2>
+                <span class="badge text-bg-secondary" id="event-count-badge">最新 10 筆</span>
+            </div>
+            <div id="recent-events-list" class="event-feed-list">
+                <div class="text-muted small text-center py-4">正在讀取最新進出場紀錄...</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
